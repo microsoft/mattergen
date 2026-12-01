@@ -8,11 +8,21 @@ sys.path.append(os.path.join(os.path.dirname(__file__), "../../scripts"))
 
 import hydra
 import pytest
+import wandb
 
 from mattergen.common.utils.globals import MODELS_PROJECT_ROOT
 from mattergen.scripts.run import mattergen_main
 
 CONFIG_DIR = os.path.join(MODELS_PROJECT_ROOT, "conf")
+
+
+def test_wandb_logger_settings_instantiation() -> None:
+    with hydra.initialize_config_dir(config_dir=CONFIG_DIR, version_base="1.1"):
+        config = hydra.compose(config_name="default")
+
+    settings = hydra.utils.instantiate(config.trainer.logger.settings)
+    assert isinstance(settings, wandb.Settings)
+    assert settings.x_save_requirements is False
 
 
 @pytest.mark.parametrize("config_name", ["default"])

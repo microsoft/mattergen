@@ -4,28 +4,23 @@ on:
   workflow_dispatch:
   push:
 
-permissions: 
-  id-token: write
-  contents: write
-
-
 jobs:
   dependency-submission:
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.12'
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - name: generate requirements.txt
         run: |
-          export PipReportOverrideBehavior="SourceCodeScan"
-          echo $PipReportOverrideBehavior
-          pip install --upgrade pip
-          pip --version
-          which pip
-          pip install uv
           uv venv .venv --python 3.12 && source .venv/bin/activate
-          uv pip compile pyproject.toml -o requirements.txt
+          uv pip compile pyproject.toml --all-extras -o requirements.txt
       - name: Component detection
         uses: advanced-security/component-detection-dependency-submission-action@bcc5ca88e364e548ea6b6db45f9c298161e76911 # v0.0.4
+        env:
+          PipReportOverrideBehavior: SourceCodeScan

@@ -1,3 +1,4 @@
+# Keep SHA-pinned GitHub Actions up to date automatically.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
