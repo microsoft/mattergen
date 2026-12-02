@@ -25,7 +25,7 @@ known_first_party = [
 [project]
 name = "mattergen"
 version = "1.0.3"
-requires-python = ">= 3.10"
+requires-python = ">=3.12, <3.13"
 description = "MatterGen is a generative model for inorganic materials design across the periodic table that can be fine-tuned to steer the generation towards a wide range of property constraints."
 readme = "README.md"
 license = "MIT"
@@ -33,53 +33,55 @@ urls.repository = "https://github.com/microsoft/mattergen"
 classifiers = [
   "Intended Audience :: Science/Research",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.10",
-  "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
-  "Programming Language :: Python :: 3.13",
   "Topic :: Scientific/Engineering :: Chemistry",
   "Topic :: Scientific/Engineering :: Physics",
 ]
 
 dependencies = [
 "ase<=3.25.0",
-"autopep8",
-"cachetools",
+"cachetools>=5.5.2",
 "contextlib2",
-"emmet-core>=0.84.2",  # keep up-to-date together with pymatgen, atomate2
+"emmet-core>=0.87.1",  # keep up-to-date together with pymatgen
 "fire", # see https://github.com/google/python-fire
 "huggingface-hub",
-"hydra-core==1.3.4",
-"hydra-joblib-launcher==1.1.5",
-"jupyterlab>=4.2.5",
+"hydra-core==1.3.8",
+"hydra-joblib-launcher==1.2.0",
 "lmdb",
-"matplotlib==3.8.4",
+"matplotlib>=3.8.4",
 "matscipy>=0.7.0",
-"mattersim>=1.1",
-"monty==2024.7.30 ",  # keep up-to-date together with pymatgen, atomate2
-"notebook>=7.2.2",
+"mattersim>=1.1,<1.2",  # mattersim 1.2+ requires numpy>=2.0
+"monty>=2026.7.16",  # keep up-to-date together with pymatgen
 "numpy<2.0",  # pin numpy before breaking changes in 2.0
 "omegaconf==2.3.0",
-"pymatgen>=2024.6.4",
-"pylint",
-"pytest",
-"pytorch-lightning==2.0.6",
+"pymatgen>=2026.9.24",
+"pytorch-lightning==2.6.6",
 "seaborn>=0.13.2",  # for plotting
-"setuptools<81",
-"SMACT",
-"sympy>=1.11.1",
+"setuptools<81",  # mattersim 1.1.x imports pkg_resources
+"SMACT<3",  # SMACT 3+ changes default oxidation tables and SMACT 4 changes neutral_ratios()
+"sympy>=1.14.0",
 "torch==2.2.1; sys_platform == 'linux'",
 "torchvision==0.17.1; sys_platform == 'linux'",
 "torchaudio==2.2.1; sys_platform == 'linux'",
 "torch==2.4.1; sys_platform == 'darwin'",
 "torchvision==0.19.1; sys_platform == 'darwin'",
 "torchaudio==2.4.1; sys_platform == 'darwin'",
-"torch_cluster",
 "torch_geometric>=2.5",
 "torch_scatter",
 "torch_sparse",
 "tqdm",
-"wandb>=0.10.33",
+"wandb>=0.31.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "autopep8>=2.3.2",
+  "pylint>=4.0.9",
+  "pytest>=9.0.3",
+]
+interactive = [
+  "jupyterlab>=4.6.4",
+  "notebook>=7.6.3",
 ]
 
 [project.scripts]
@@ -96,27 +98,21 @@ include = ["mattergen*"]
 [tool.setuptools.package-data]
 "*" = ["**.yaml", "**.csv", "**.pt", "**.json"]
 
+[tool.uv]
+# Keep python-dateutil <3 so botocore does not backtrack against 4.x; enforce pillow>=13 transitively
+constraint-dependencies = ["python-dateutil<3", "pillow>=13.0.0"]
+
 [tool.uv.sources]
-torch = { index = "pytorch_linux",  marker = "sys_platform == 'linux'" }
-torchvision = { index = "pytorch_linux",  marker = "sys_platform == 'linux'" }
-torchaudio = { index = "pytorch_linux",  marker = "sys_platform == 'linux'" }
-pyg-lib = [
-  { url = "https://data.pyg.org/whl/torch-2.2.0%2Bcu121/pyg_lib-0.4.0%2Bpt22cu121-cp310-cp310-linux_x86_64.whl",  marker = "sys_platform == 'linux'" },
-  { url = "https://data.pyg.org/whl/torch-2.4.0%2Bcpu/pyg_lib-0.4.0%2Bpt24-cp310-cp310-macosx_14_0_universal2.whl",  marker = "sys_platform == 'darwin'" }
-]
-torch_cluster = [
-  { url = "https://data.pyg.org/whl/torch-2.2.0%2Bcu121/torch_cluster-1.6.3%2Bpt22cu121-cp310-cp310-linux_x86_64.whl",  marker = "sys_platform == 'linux'" },
-  { url = "https://data.pyg.org/whl/torch-2.4.0%2Bcpu/torch_cluster-1.6.3-cp310-cp310-macosx_10_9_universal2.whl",  marker = "sys_platform == 'darwin'"  }
-]
-
+torch = { index = "pytorch_linux", marker = "sys_platform == 'linux'" }
+torchvision = { index = "pytorch_linux", marker = "sys_platform == 'linux'" }
+torchaudio = { index = "pytorch_linux", marker = "sys_platform == 'linux'" }
 torch_scatter = [
-  { url = "https://data.pyg.org/whl/torch-2.2.0%2Bcu121/torch_scatter-2.1.2%2Bpt22cu121-cp310-cp310-linux_x86_64.whl",  marker = "sys_platform == 'linux'" },
-  { url = "https://data.pyg.org/whl/torch-2.4.0%2Bcpu/torch_scatter-2.1.2-cp310-cp310-macosx_10_9_universal2.whl",  marker = "sys_platform == 'darwin'"  }
+  { index = "pyg_linux", marker = "sys_platform == 'linux'" },
+  { index = "pyg_darwin", marker = "sys_platform == 'darwin'" },
 ]
-
 torch_sparse = [
-  { url = "https://data.pyg.org/whl/torch-2.2.0%2Bcu121/torch_sparse-0.6.18%2Bpt22cu121-cp310-cp310-linux_x86_64.whl",  marker = "sys_platform == 'linux'" },
-  { url = "https://data.pyg.org/whl/torch-2.4.0%2Bcpu/torch_sparse-0.6.18-cp310-cp310-macosx_11_0_universal2.whl",  marker = "sys_platform == 'darwin'"  }
+  { index = "pyg_linux", marker = "sys_platform == 'linux'" },
+  { index = "pyg_darwin", marker = "sys_platform == 'darwin'" },
 ]
 
 [[tool.uv.index]]
@@ -124,7 +120,19 @@ name = "pytorch_linux"
 url = "https://download.pytorch.org/whl/cu121"
 explicit = true
 
+[[tool.uv.index]]
+name = "pyg_linux"
+url = "https://data.pyg.org/whl/torch-2.2.0+cu121.html"
+format = "flat"
+explicit = true
+
+[[tool.uv.index]]
+name = "pyg_darwin"
+url = "https://data.pyg.org/whl/torch-2.4.0+cpu.html"
+format = "flat"
+explicit = true
+
 
 [build-system]
-requires = ["setuptools <81"]
+requires = ["setuptools<81"]
 build-backend = "setuptools.build_meta"

@@ -155,3 +155,46 @@ def test_structure_matcher_ignores_formal_space_group():
 
     assert DefaultOrderedStructureMatcher().fit(structure_1, structure_2)
     assert DefaultDisorderedStructureMatcher().fit(structure_1, structure_2)
+
+
+@pytest.mark.parametrize(
+    "species, coords, expected_valid",
+    [
+        (["Na", "Cl"], [[0, 0, 0], [0.5, 0.5, 0.5]], True),
+        (["Na", "F", "F"], [[0, 0, 0], [0.5, 0.5, 0.5], [0.25, 0.25, 0.25]], False),
+        (["Fe", "Ni"], [[0, 0, 0], [0.5, 0.5, 0.5]], True),
+    ],
+)
+def test_is_smact_valid(
+    species: list[str], coords: list[list[float]], expected_valid: bool
+) -> None:
+    from mattergen.evaluation.metrics.structure import is_smact_valid
+
+    structure = Structure(
+        lattice=[[4, 0, 0], [0, 4, 0], [0, 0, 4]],
+        species=species,
+        coords=coords,
+    )
+    assert is_smact_valid(structure) is expected_valid
+
+
+def test_lmdb_reference_dataset_roundtrip(tmp_path) -> None:
+    from pymatgen.entries.computed_entries import ComputedStructureEntry
+
+    from mattergen.evaluation.reference.reference_dataset import ReferenceDataset
+    from mattergen.evaluation.reference.reference_dataset_serializer import LMDBGZSerializer
+
+    structure = Structure(
+        lattice=[[4, 0, 0], [0, 4, 0], [0, 0, 4]],
+        species=["Na", "Cl"],
+        coords=[[0, 0, 0], [0.5, 0.5, 0.5]],
+    )
+    ref = ReferenceDataset.from_entries(
+        name="test",
+        entries=[ComputedStructureEntry(structure=structure, energy=-5.0)],
+    )
+    archive_path = str(tmp_path / "ref.gz")
+    LMDBGZSerializer().serialize(ref, archive_path)
+    loaded = LMDBGZSerializer().deserialize(archive_path)
+    assert loaded.name == "test"
+    assert len(loaded) == 1

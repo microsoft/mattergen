@@ -18,8 +18,7 @@ logger:
   job_type: train
   settings:
     _target_: wandb.Settings
-    start_method: fork
-    _save_requirements: False
+    x_save_requirements: False
 
 callbacks:
   - _target_: pytorch_lightning.callbacks.LearningRateMonitor
