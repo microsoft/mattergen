@@ -471,12 +471,6 @@ def smact_validity(
         elem_symbols = comp
     else:
         elem_symbols = tuple([str(Element.from_Z(Z=elem)) for elem in comp])  # type:ignore
-    space = smact.element_dictionary(elem_symbols)
-    smact_elems = [e[1] for e in space.items()]
-    electronegs = [e.pauling_eneg for e in smact_elems]
-    ox_combos = [
-        e.oxidation_states if e.oxidation_states is not None else (0,) for e in smact_elems
-    ]
     if len(set(elem_symbols)) == 1:
         return True
     if include_alloys:
@@ -484,36 +478,28 @@ def smact_validity(
         if all(is_metal_list):
             return True
 
-    threshold = int(np.max(count))
-    compositions = []
+    space = smact.element_dictionary(elem_symbols)
+    smact_elems = [e[1] for e in space.items()]
+    electronegs = [e.pauling_eneg for e in smact_elems]
+    ox_combos = [e.oxidation_states for e in smact_elems]
+    if any(ox is None or len(ox) == 0 for ox in ox_combos):
+        return False
+
     n_comb = np.prod([len(ls) for ls in ox_combos])
     # If the number of possible combinations is big, it'd take too much time to run the smact checker
     # In this case, we assume that at least one of the combinations is valid
     if n_comb > 1e6 and include_cutoff:
         return True
+    stoichs = [(int(c),) for c in count]
     for ox_states in itertools.product(*ox_combos):
-        stoichs = [(c,) for c in count]
         # Test for charge balance
-        cn_r = smact.neutral_ratios(ox_states, stoichs=stoichs, threshold=threshold)
+        cn_r = smact.neutral_ratios(ox_states, stoichs=stoichs)
         # Electronegativity test
         if cn_r:
-            if use_pauling_test:
-                try:
-                    electroneg_OK = pauling_test(ox_states, electronegs)
-                except TypeError:
-                    # if no electronegativity data, assume it is okay
-                    electroneg_OK = True
-            else:
-                electroneg_OK = True
+            electroneg_OK = pauling_test(ox_states, electronegs) if use_pauling_test else True
             if electroneg_OK:
-                for ratio in cn_r:
-                    compositions.append(tuple([elem_symbols, ox_states, ratio]))
-    compositions = [(i[0], i[2]) for i in compositions]
-    compositions = list(set(compositions))
-    if len(compositions) > 0:
-        return True
-    else:
-        return False
+                return True
+    return False
 
 
 def structure_validity(structure: Structure, cutoff: float = 0.5) -> bool:
