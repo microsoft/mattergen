@@ -10,7 +10,7 @@ import sys
 
 import numpy as np
 import torch
-from torch_scatter import segment_coo, segment_csr
+from mattergen.common.utils.scatter import segment_coo, segment_csr
 
 from mattergen.common.utils.globals import get_pyg_device
 

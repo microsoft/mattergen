@@ -4,7 +4,7 @@
 from typing import Literal, Protocol
 
 import torch
-from torch_scatter import scatter
+from mattergen.common.utils.scatter import scatter
 
 from mattergen.diffusion.corruption.corruption import Corruption
 from mattergen.diffusion.corruption.sde_lib import maybe_expand

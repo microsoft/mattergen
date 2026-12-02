@@ -4,7 +4,7 @@
 from typing import Dict, Iterable, Protocol
 
 import torch
-from torch_scatter import scatter
+from mattergen.common.utils.scatter import scatter
 
 from mattergen.diffusion.corruption.multi_corruption import MultiCorruption
 from mattergen.diffusion.data.batched_data import BatchedData

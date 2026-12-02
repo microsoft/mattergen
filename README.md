@@ -46,9 +46,9 @@ To include both the `dev` (`pytest`, `pylint`, `autopep8`) and `interactive` (`j
 uv pip install -e ".[dev,interactive]"
 ```
 
-Alternatively, install the released package from PyPI with the matching pre-built PyTorch Geometric wheels (Linux CUDA 12.1 shown; on macOS use `https://data.pyg.org/whl/torch-2.4.0+cpu.html`):
+Alternatively, install the released package directly from PyPI:
 ```bash
-uv pip install mattergen --find-links https://data.pyg.org/whl/torch-2.2.0+cu121.html
+uv pip install mattergen
 ```
 
 Note that our datasets and model checkpoints are provided inside this repo via [Git Large File Storage (LFS)](https://git-lfs.com/).

@@ -60,15 +60,8 @@ dependencies = [
 "setuptools<81",  # mattersim 1.1.x imports pkg_resources
 "SMACT>=4.0.0,<5",  # SMACT 4 neutral_ratios() list API and ICSD24 defaults
 "sympy>=1.14.0",
-"torch==2.2.1; sys_platform == 'linux'",
-"torchvision==0.17.1; sys_platform == 'linux'",
-"torchaudio==2.2.1; sys_platform == 'linux'",
-"torch==2.4.1; sys_platform == 'darwin'",
-"torchvision==0.19.1; sys_platform == 'darwin'",
-"torchaudio==2.4.1; sys_platform == 'darwin'",
+"torch==2.13.0",
 "torch_geometric>=2.5",
-"torch_scatter",
-"torch_sparse",
 "tqdm",
 "wandb>=0.31.0",
 ]
@@ -101,36 +94,6 @@ include = ["mattergen*"]
 [tool.uv]
 # Keep python-dateutil <3 so botocore does not backtrack against 4.x; enforce pillow>=13 transitively
 constraint-dependencies = ["python-dateutil<3", "pillow>=13.0.0"]
-
-[tool.uv.sources]
-torch = { index = "pytorch_linux", marker = "sys_platform == 'linux'" }
-torchvision = { index = "pytorch_linux", marker = "sys_platform == 'linux'" }
-torchaudio = { index = "pytorch_linux", marker = "sys_platform == 'linux'" }
-torch_scatter = [
-  { index = "pyg_linux", marker = "sys_platform == 'linux'" },
-  { index = "pyg_darwin", marker = "sys_platform == 'darwin'" },
-]
-torch_sparse = [
-  { index = "pyg_linux", marker = "sys_platform == 'linux'" },
-  { index = "pyg_darwin", marker = "sys_platform == 'darwin'" },
-]
-
-[[tool.uv.index]]
-name = "pytorch_linux"
-url = "https://download.pytorch.org/whl/cu121"
-explicit = true
-
-[[tool.uv.index]]
-name = "pyg_linux"
-url = "https://data.pyg.org/whl/torch-2.2.0+cu121.html"
-format = "flat"
-explicit = true
-
-[[tool.uv.index]]
-name = "pyg_darwin"
-url = "https://data.pyg.org/whl/torch-2.4.0+cpu.html"
-format = "flat"
-explicit = true
 
 
 [build-system]

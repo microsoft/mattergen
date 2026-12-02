@@ -3,7 +3,7 @@
 
 import pytest
 import torch
-from torch_scatter import scatter_add
+from mattergen.common.utils.scatter import scatter_add
 
 from mattergen.common.data.chemgraph import ChemGraph
 from mattergen.common.data.collate import collate
