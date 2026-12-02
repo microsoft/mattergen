@@ -2,7 +2,8 @@
 # Licensed under the MIT License.
 
 import torch
-from torch_scatter import scatter_add
+
+from mattergen.common.utils.scatter import scatter_add
 
 
 def edge_score_to_lattice_score_frac_symmetric(
