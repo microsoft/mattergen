@@ -8,11 +8,11 @@ Adapted from https://github.com/FAIR-Chem/fairchem/blob/main/src/fairchem/core/m
 from typing import Tuple
 
 import torch
-from torch_scatter import scatter
 
 from mattergen.common.gemnet.initializers import he_orthogonal_init
 from mattergen.common.gemnet.layers.base_layers import Dense, ResidualLayer
 from mattergen.common.gemnet.layers.scaling import ScalingFactor
+from mattergen.common.utils.scatter import scatter
 
 
 class AtomUpdateBlock(torch.nn.Module):
