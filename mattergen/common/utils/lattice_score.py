@@ -2,6 +2,7 @@
 # Licensed under the MIT License.
 
 import torch
+
 from mattergen.common.utils.scatter import scatter_add
 
 

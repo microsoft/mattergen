@@ -11,8 +11,8 @@
 import abc
 
 import torch
-from mattergen.common.utils.scatter import scatter_add
 
+from mattergen.common.utils.scatter import scatter_add
 from mattergen.diffusion.corruption.corruption import maybe_expand
 from mattergen.diffusion.corruption.sde_lib import (
     VESDE,

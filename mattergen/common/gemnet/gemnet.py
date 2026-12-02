@@ -8,7 +8,7 @@ Adapted from https://github.com/FAIR-Chem/fairchem/blob/main/src/fairchem/core/m
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
-from typing import NamedTuple, Optional, Tuple
+from typing import Optional, Tuple
 
 # import numpy as np
 import torch
@@ -39,52 +39,33 @@ from mattergen.common.utils.lattice_score import edge_score_to_lattice_score_fra
 from mattergen.common.utils.scatter import scatter
 
 
-class SparseAdjCSR(NamedTuple):
-    rowptr: torch.Tensor
-    row: torch.Tensor
-    col: torch.Tensor
-    value: torch.Tensor
-
-
-def get_csr_adj(
-    idx_s: torch.Tensor, idx_t: torch.Tensor, value: torch.Tensor, num_atoms: int | torch.Tensor
-) -> SparseAdjCSR:
-    """Construct a CSR adjacency representation (row=idx_t, col=idx_s) in pure PyTorch."""
+def _get_triplet_edge_indices(
+    edge_index: torch.Tensor, num_atoms: int | torch.Tensor
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Compute unfiltered edge-index pairs (id3_ca, id3_ba) sharing a target atom."""
+    idx_s, idx_t = edge_index
     n_atoms = int(num_atoms)
     ct = torch.bincount(idx_t, minlength=n_atoms).to(dtype=idx_s.dtype)
-    rowptr = torch.cat((torch.zeros_like(ct[:1]), torch.cumsum(ct, dim=0)))
+    rowptr = torch.cat((ct.new_zeros(1), torch.cumsum(ct, dim=0)))
 
-    idx = idx_t * n_atoms + idx_s
-    _, perm = idx.sort()
-    row = idx_t[perm]
-    col = idx_s[perm]
-    value = value[perm]
-    return SparseAdjCSR(rowptr, row, col, value)
+    # Sort edges by (target, source) with int64 keys and stable ordering for periodic multigraphs.
+    key = idx_t.to(torch.int64) * n_atoms + idx_s.to(torch.int64)
+    _, perm = key.sort(stable=True)
 
+    rowcount = (rowptr[1:] - rowptr[:-1])[idx_t]
+    out_rowptr = torch.zeros(idx_t.shape[0] + 1, device=idx_t.device, dtype=idx_t.dtype)
+    torch.cumsum(rowcount, dim=0, out=out_rowptr[1:])
 
-def get_triplet_idx_no_pyg(
-    edge_index: torch.Tensor, num_atoms: int | torch.Tensor
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Compute triplet edge indices (b->a, c->a) without torch_sparse.SparseTensor."""
-    idx_s = edge_index[0]
-    idx_t = edge_index[1]
-    _value = torch.arange(idx_s.size(0), device=idx_s.device, dtype=idx_s.dtype)
-    rowptr, _, col, value = get_csr_adj(idx_s, idx_t, _value, num_atoms)
-
-    rowcount = rowptr[1:] - rowptr[:-1]
-    rowcount = rowcount[idx_t]
-    old_rowptr = rowptr
-    rowptr = torch.zeros(idx_t.shape[0] + 1, device=idx_t.device, dtype=idx_t.dtype)
-    torch.cumsum(rowcount, dim=0, out=rowptr[1:])
-
-    row = torch.arange(idx_t.size(0), device=col.device).repeat_interleave(rowcount)
-
-    perm = torch.arange(row.size(0), device=row.device)
-    perm += torch.repeat_interleave(old_rowptr[idx_t] - rowptr[:-1], rowcount)
-
-    col = col[perm]
-    value = value[perm]
-    return row, col, value
+    num_pairs = int(out_rowptr[-1])
+    id3_ca = torch.arange(idx_t.size(0), device=idx_t.device, dtype=idx_t.dtype).repeat_interleave(
+        rowcount, output_size=num_pairs
+    )
+    gather_idx = torch.arange(num_pairs, device=idx_t.device, dtype=idx_t.dtype)
+    gather_idx += torch.repeat_interleave(
+        rowptr[idx_t] - out_rowptr[:-1], rowcount, output_size=num_pairs
+    )
+    id3_ba = perm[gather_idx]
+    return id3_ca, id3_ba
 
 DEFAULT_SCALE_FILE = MODELS_PROJECT_ROOT / "common/gemnet/gemnet-dT.json"
 LEGACY_SCALE_FILE = Path("/scratch/amlt_code/mattergen/common/gemnet/gemnet-dT.json")
@@ -429,7 +410,7 @@ class GemNetT(torch.nn.Module):
 
     def get_triplets(
         self, edge_index: torch.Tensor, num_atoms: int | torch.Tensor
-    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """
         Get all b->a for each edge c->a.
         It is possible that b=c, as long as the edges are distinct.
@@ -443,11 +424,7 @@ class GemNetT(torch.nn.Module):
         id3_ragged_idx: torch.Tensor, shape (num_triplets,)
             Indices enumerating the copies of id3_ca for creating a padded matrix
         """
-        row, _, value = get_triplet_idx_no_pyg(edge_index, num_atoms)
-
-        # Edge indices (b->a, c->a) for triplets.
-        id3_ba = value
-        id3_ca = row
+        id3_ca, id3_ba = _get_triplet_edge_indices(edge_index, num_atoms)
 
         # Remove self-loop triplets
         # Compare edge indices, not atom indices to correctly handle periodic interactions
@@ -639,7 +616,7 @@ class GemNetT(torch.nn.Module):
 
         id3_ba, id3_ca, id3_ragged_idx = self.get_triplets(
             edge_index,
-            num_atoms=num_atoms.sum(),
+            num_atoms=cart_coords.size(0),
         )
 
         return (

@@ -3,9 +3,9 @@
 
 from __future__ import annotations
 
+import inspect
 from collections import deque
 from functools import partial
-import inspect
 from typing import Any, Dict, Generic, Optional, Protocol, Sequence, TypeVar, Union
 
 import numpy as np
@@ -79,7 +79,7 @@ class DiffusionLightningModule(pl.LightningModule, Generic[T]):
     ) -> DiffusionLightningModule:
         """Load model from checkpoint. kwargs are passed to hydra's instantiate and can override
         arguments from the checkpoint config."""
-        checkpoint = torch.load(checkpoint_path, map_location=map_location, weights_only=False)
+        checkpoint = torch.load(checkpoint_path, map_location=map_location, weights_only=True)
 
         # The config should have been saved in the checkpoint by AddConfigCallback in run.py
         config = Config(**checkpoint["config"])
@@ -108,7 +108,7 @@ class DiffusionLightningModule(pl.LightningModule, Generic[T]):
         """Load model from checkpoint, but instead of using the config stored in the checkpoint,
         use the config passed in as an argument. This is useful when, e.g., an unused argument was
         removed in the code but is still present in the checkpoint config."""
-        checkpoint = torch.load(checkpoint_path, map_location=map_location, weights_only=False)
+        checkpoint = torch.load(checkpoint_path, map_location=map_location, weights_only=True)
 
         lightning_module = instantiate(config)
         assert isinstance(lightning_module, cls)
@@ -124,14 +124,15 @@ class DiffusionLightningModule(pl.LightningModule, Generic[T]):
             lr_schedulers = []
             for scheduler_dict in self._scheduler_partials:
                 scheduler_fn = scheduler_dict["scheduler"]
-                # Drop deprecated `verbose` kwarg persisted in legacy checkpoint configs.
-                if (
-                    isinstance(scheduler_fn, partial)
-                    and "verbose" in scheduler_fn.keywords
-                    and "verbose" not in inspect.signature(scheduler_fn.func).parameters
-                ):
-                    kwargs = {k: v for k, v in scheduler_fn.keywords.items() if k != "verbose"}
-                    scheduler_fn = partial(scheduler_fn.func, *scheduler_fn.args, **kwargs)
+                # Drop `verbose` kwarg removed in PyTorch >=2.7 when loading legacy checkpoint configs.
+                if isinstance(scheduler_fn, partial) and "verbose" in scheduler_fn.keywords:
+                    params = inspect.signature(scheduler_fn.func).parameters
+                    accepts_var_kw = any(
+                        p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
+                    )
+                    if "verbose" not in params and not accepts_var_kw:
+                        kwargs = {k: v for k, v in scheduler_fn.keywords.items() if k != "verbose"}
+                        scheduler_fn = partial(scheduler_fn.func, *scheduler_fn.args, **kwargs)
                 lr_schedulers.append(
                     {
                         **scheduler_dict,

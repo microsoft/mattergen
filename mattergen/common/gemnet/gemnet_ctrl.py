@@ -9,7 +9,6 @@ from typing import Dict, List, Optional
 # import numpy as np
 import torch
 import torch.nn as nn
-from mattergen.common.utils.scatter import scatter
 
 from mattergen.common.data.types import PropertySourceId
 from mattergen.common.gemnet.gemnet import GemNetT, ModelOutput
@@ -18,6 +17,7 @@ from mattergen.common.utils.data_utils import (
     frac_to_cart_coords_with_lattice,
     lattice_params_to_matrix_torch,
 )
+from mattergen.common.utils.scatter import scatter
 
 
 class GemNetTCtrl(GemNetT):

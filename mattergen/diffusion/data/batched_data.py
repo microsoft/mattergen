@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Mapping, Protocol, Sequence, TypeVar, runtime_checkable
 
 import torch
+
 from mattergen.common.utils.scatter import scatter
 
 T = TypeVar("T")

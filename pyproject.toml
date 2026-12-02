@@ -60,7 +60,7 @@ dependencies = [
 "setuptools<81",  # mattersim 1.1.x imports pkg_resources
 "SMACT>=4.0.0,<5",  # SMACT 4 neutral_ratios() list API and ICSD24 defaults
 "sympy>=1.14.0",
-"torch==2.13.0",
+"torch>=2.13.0,<2.14",
 "torch_geometric>=2.5",
 "tqdm",
 "wandb>=0.31.0",

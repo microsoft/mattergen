@@ -25,6 +25,102 @@ def test_wandb_logger_settings_instantiation() -> None:
     assert settings.x_save_requirements is False
 
 
+def test_configure_optimizers_drops_legacy_scheduler_verbose() -> None:
+    from functools import partial
+
+    import torch
+
+    from mattergen.diffusion.lightning_module import DiffusionLightningModule
+
+    class _DummyDiffusion(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.weight = torch.nn.Parameter(torch.ones(1))
+
+    module = DiffusionLightningModule(
+        diffusion_module=_DummyDiffusion(),  # type: ignore[arg-type]
+        scheduler_partials=[
+            {
+                "scheduler": partial(
+                    torch.optim.lr_scheduler.ReduceLROnPlateau,
+                    factor=0.5,
+                    verbose=True,
+                ),
+                "monitor": "loss_train",
+            }
+        ],
+    )
+    optimizers, schedulers = module.configure_optimizers()
+    assert len(optimizers) == 1
+    assert isinstance(schedulers[0]["scheduler"], torch.optim.lr_scheduler.ReduceLROnPlateau)
+
+
+def test_trainer_fit_resume_with_weights_only_true(tmp_path) -> None:
+    import pytorch_lightning as pl
+    import torch
+    from omegaconf import OmegaConf
+    from torch.utils.data import DataLoader
+
+    from mattergen.common.data.chemgraph import ChemGraph, ChemGraphBatch
+    from mattergen.diffusion.lightning_module import DiffusionLightningModule
+    from mattergen.diffusion.run import AddConfigCallback
+
+    with hydra.initialize_config_dir(config_dir=CONFIG_DIR, version_base="1.1"):
+        cfg = hydra.compose(
+            config_name="default",
+            overrides=[
+                "lightning_module.diffusion_module.model.gemnet.num_blocks=1",
+                "lightning_module.diffusion_module.model.hidden_dim=16",
+                "trainer.accelerator=cpu",
+                "trainer.devices=1",
+                "trainer.max_epochs=1",
+                "trainer.logger=false",
+            ],
+        )
+
+    lm = hydra.utils.instantiate(cfg.lightning_module)
+    g = ChemGraph(
+        atomic_numbers=torch.tensor([3, 8], dtype=torch.long),
+        pos=torch.tensor([[0.0, 0.0, 0.0], [0.5, 0.5, 0.5]], dtype=torch.float32),
+        cell=torch.eye(3, dtype=torch.float32).unsqueeze(0) * 4.0,
+        num_atoms=torch.tensor([2], dtype=torch.long),
+        num_nodes=2,
+    )
+    batch = ChemGraphBatch.from_data_list([g, g])
+    ckpt_path = str(tmp_path / "last.ckpt")
+    cb = AddConfigCallback(OmegaConf.to_container(cfg, resolve=True))
+    t1 = pl.Trainer(
+        accelerator="cpu",
+        devices=1,
+        max_epochs=1,
+        logger=False,
+        enable_checkpointing=False,
+        limit_train_batches=1,
+        limit_val_batches=0,
+        callbacks=[cb],
+    )
+    t1.fit(lm, train_dataloaders=DataLoader([batch], batch_size=None))
+    t1.save_checkpoint(ckpt_path)
+
+    reloaded, incompat = DiffusionLightningModule.load_from_checkpoint_and_config(
+        ckpt_path, cfg.lightning_module, map_location="cpu"
+    )
+    assert len(incompat.missing_keys) == 0 and len(incompat.unexpected_keys) == 0
+
+    t2 = pl.Trainer(
+        accelerator="cpu",
+        devices=1,
+        max_epochs=2,
+        logger=False,
+        enable_checkpointing=False,
+        limit_train_batches=1,
+        limit_val_batches=0,
+        callbacks=[cb],
+    )
+    t2.fit(reloaded, train_dataloaders=DataLoader([batch], batch_size=None), ckpt_path=ckpt_path)
+    assert t2.current_epoch == 2
+
+
 @pytest.mark.parametrize("config_name", ["default"])
 def test_train_on_one_batch(config_name: str) -> None:
     # Tests that the model can be instantiated and trained on one batch.

@@ -32,7 +32,7 @@ MatterGen is a generative model for inorganic materials design across the period
 
 The easiest way to install prerequisites is via [uv](https://docs.astral.sh/uv/), a fast Python package and project manager.
 
-The MatterGen environment can be installed via the following command (assumes you are running Linux and have a CUDA GPU):
+The MatterGen environment can be installed via the following command (on Linux, PyTorch 2.13+ from PyPI bundles CUDA 13.0, requiring NVIDIA driver >= 580 and GPU compute capability >= `sm_75`; for older GPUs such as V100 or CPU-only setups, pass `--torch-backend=cu126` or `--torch-backend=cpu` to `uv pip install`):
 ```bash
 pip install uv
 uv venv .venv --python 3.12
