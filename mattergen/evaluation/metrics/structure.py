@@ -474,7 +474,9 @@ def smact_validity(
     space = smact.element_dictionary(elem_symbols)
     smact_elems = [e[1] for e in space.items()]
     electronegs = [e.pauling_eneg for e in smact_elems]
-    ox_combos = [e.oxidation_states for e in smact_elems]
+    ox_combos = [
+        e.oxidation_states if e.oxidation_states is not None else (0,) for e in smact_elems
+    ]
     if len(set(elem_symbols)) == 1:
         return True
     if include_alloys:
@@ -482,7 +484,7 @@ def smact_validity(
         if all(is_metal_list):
             return True
 
-    threshold = np.max(count)
+    threshold = int(np.max(count))
     compositions = []
     n_comb = np.prod([len(ls) for ls in ox_combos])
     # If the number of possible combinations is big, it'd take too much time to run the smact checker
@@ -492,9 +494,9 @@ def smact_validity(
     for ox_states in itertools.product(*ox_combos):
         stoichs = [(c,) for c in count]
         # Test for charge balance
-        cn_e, cn_r = smact.neutral_ratios(ox_states, stoichs=stoichs, threshold=threshold)
+        cn_r = smact.neutral_ratios(ox_states, stoichs=stoichs, threshold=threshold)
         # Electronegativity test
-        if cn_e:
+        if cn_r:
             if use_pauling_test:
                 try:
                     electroneg_OK = pauling_test(ox_states, electronegs)

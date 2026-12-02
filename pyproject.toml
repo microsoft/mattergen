@@ -58,7 +58,7 @@ dependencies = [
 "pytorch-lightning==2.6.6",
 "seaborn>=0.13.2",  # for plotting
 "setuptools<81",  # mattersim 1.1.x imports pkg_resources
-"SMACT<3",  # SMACT 3+ changes default oxidation tables and SMACT 4 changes neutral_ratios()
+"SMACT>=4.0.0",
 "sympy>=1.14.0",
 "torch==2.2.1; sys_platform == 'linux'",
 "torchvision==0.17.1; sys_platform == 'linux'",
