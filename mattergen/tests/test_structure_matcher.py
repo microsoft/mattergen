@@ -160,10 +160,17 @@ def test_structure_matcher_ignores_formal_space_group():
 @pytest.mark.parametrize(
     "species, coords, expected_valid",
     [
-        (["Na", "Cl"], [[0, 0, 0], [0.5, 0.5, 0.5]], True),
-        (["Na", "F", "F"], [[0, 0, 0], [0.5, 0.5, 0.5], [0.25, 0.25, 0.25]], False),
-        (["He", "O"], [[0, 0, 0], [0.5, 0.5, 0.5]], False),
-        (["Fe", "Ni"], [[0, 0, 0], [0.5, 0.5, 0.5]], True),
+        (["Na", "Cl"], [[0, 0, 0], [0.5, 0.5, 0.5]], True),  # 1:1 ionic
+        (["Al", "Al", "O", "O", "O"], [[0, 0, 0], [0.2, 0.2, 0.2], [0.4, 0.4, 0.4], [0.6, 0.6, 0.6], [0.8, 0.8, 0.8]], True),  # non-1:1 ionic
+        (["Na", "F", "F"], [[0, 0, 0], [0.5, 0.5, 0.5], [0.25, 0.25, 0.25]], False),  # charge unbalanced
+        (["He", "O"], [[0, 0, 0], [0.5, 0.5, 0.5]], False),  # noble gas + anion
+        (["He", "Ne"], [[0, 0, 0], [0.5, 0.5, 0.5]], False),  # two noble gases (None ox states)
+        (["Na", "Cl", "At"], [[0, 0, 0], [0.5, 0.5, 0.5], [0.25, 0.25, 0.25]], False),  # neutral pair + None-state element
+        (["At", "Fr"], [[0, 0, 0], [0.5, 0.5, 0.5]], False),  # non-alloy None-state pair with Pauling eneg
+        (["O", "F", "F"], [[0, 0, 0], [0.5, 0.5, 0.5], [0.25, 0.25, 0.25]], False),  # ICSD24 static table sentinel
+        (["He"], [[0, 0, 0]], True),  # single-element fast path
+        (["Fe", "Ni"], [[0, 0, 0], [0.5, 0.5, 0.5]], True),  # metal alloy
+        (["Fe", "Ra"], [[0, 0, 0], [0.5, 0.5, 0.5]], True),  # metal alloy containing None-state metal
     ],
 )
 def test_is_smact_valid(
@@ -177,6 +184,14 @@ def test_is_smact_valid(
         coords=coords,
     )
     assert is_smact_valid(structure) is expected_valid
+
+
+def test_smact_validity_option_flags() -> None:
+    from mattergen.evaluation.metrics.structure import smact_validity
+
+    assert smact_validity(("He", "Ne"), (1, 1), use_pauling_test=False, use_element_symbol=True) is False
+    assert smact_validity(("Fe", "Ra"), (1, 1), include_alloys=False, use_element_symbol=True) is False
+    assert smact_validity(("Fe", "Ra"), (1, 1), include_alloys=True, use_element_symbol=True) is True
 
 
 def test_lmdb_reference_dataset_roundtrip(tmp_path) -> None:

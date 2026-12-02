@@ -58,7 +58,7 @@ dependencies = [
 "pytorch-lightning==2.6.6",
 "seaborn>=0.13.2",  # for plotting
 "setuptools<81",  # mattersim 1.1.x imports pkg_resources
-"SMACT>=4.0.0",
+"SMACT>=4.0.0,<5",  # SMACT 4 neutral_ratios() list API and ICSD24 defaults
 "sympy>=1.14.0",
 "torch==2.2.1; sys_platform == 'linux'",
 "torchvision==0.17.1; sys_platform == 'linux'",
