@@ -161,16 +161,40 @@ def test_structure_matcher_ignores_formal_space_group():
     "species, coords, expected_valid",
     [
         (["Na", "Cl"], [[0, 0, 0], [0.5, 0.5, 0.5]], True),  # 1:1 ionic
-        (["Al", "Al", "O", "O", "O"], [[0, 0, 0], [0.2, 0.2, 0.2], [0.4, 0.4, 0.4], [0.6, 0.6, 0.6], [0.8, 0.8, 0.8]], True),  # non-1:1 ionic
-        (["Na", "F", "F"], [[0, 0, 0], [0.5, 0.5, 0.5], [0.25, 0.25, 0.25]], False),  # charge unbalanced
-        (["He", "O"], [[0, 0, 0], [0.5, 0.5, 0.5]], False),  # noble gas + anion
-        (["He", "Ne"], [[0, 0, 0], [0.5, 0.5, 0.5]], False),  # two noble gases (None ox states)
-        (["Na", "Cl", "At"], [[0, 0, 0], [0.5, 0.5, 0.5], [0.25, 0.25, 0.25]], False),  # neutral pair + None-state element
-        (["At", "Fr"], [[0, 0, 0], [0.5, 0.5, 0.5]], False),  # non-alloy None-state pair with Pauling eneg
-        (["O", "F", "F"], [[0, 0, 0], [0.5, 0.5, 0.5], [0.25, 0.25, 0.25]], False),  # ICSD24 static table sentinel
+        (
+            ["Al", "Al", "O", "O", "O"],
+            [[0, 0, 0], [0.2, 0.2, 0.2], [0.4, 0.4, 0.4], [0.6, 0.6, 0.6], [0.8, 0.8, 0.8]],
+            True,
+        ),  # non-1:1 ionic
+        (
+            ["Na", "F", "F"],
+            [[0, 0, 0], [0.5, 0.5, 0.5], [0.25, 0.25, 0.25]],
+            False,
+        ),  # charge unbalanced
+        (["He", "O"], [[0, 0, 0], [0.5, 0.5, 0.5]], False),  # noble gas + non-metal
+        (["He", "Ne"], [[0, 0, 0], [0.5, 0.5, 0.5]], False),  # two oxidation_states=None elements
+        (
+            ["Na", "Cl", "At"],
+            [[0, 0, 0], [0.5, 0.5, 0.5], [0.25, 0.25, 0.25]],
+            False,
+        ),  # neutral pair + oxidation_states=None element
+        (
+            ["At", "Fr"],
+            [[0, 0, 0], [0.5, 0.5, 0.5]],
+            False,
+        ),  # non-alloy oxidation_states=None pair (fails ox-state guard)
+        (
+            ["O", "F", "F"],
+            [[0, 0, 0], [0.5, 0.5, 0.5], [0.25, 0.25, 0.25]],
+            False,
+        ),  # ICSD24 (>5) sentinel: O has only negative states [-2, -1], so no neutral OF2
         (["He"], [[0, 0, 0]], True),  # single-element fast path
         (["Fe", "Ni"], [[0, 0, 0], [0.5, 0.5, 0.5]], True),  # metal alloy
-        (["Fe", "Ra"], [[0, 0, 0], [0.5, 0.5, 0.5]], True),  # metal alloy containing None-state metal
+        (
+            ["Fe", "Ra"],
+            [[0, 0, 0], [0.5, 0.5, 0.5]],
+            True,
+        ),  # metal alloy with oxidation_states=None metal
     ],
 )
 def test_is_smact_valid(
@@ -189,9 +213,28 @@ def test_is_smact_valid(
 def test_smact_validity_option_flags() -> None:
     from mattergen.evaluation.metrics.structure import smact_validity
 
-    assert smact_validity(("He", "Ne"), (1, 1), use_pauling_test=False, use_element_symbol=True) is False
-    assert smact_validity(("Fe", "Ra"), (1, 1), include_alloys=False, use_element_symbol=True) is False
-    assert smact_validity(("Fe", "Ra"), (1, 1), include_alloys=True, use_element_symbol=True) is True
+    # Charge-balanced pair whose neutral states violate Pauling electronegativity under ICSD24 (>5)
+    assert (
+        smact_validity(("S", "Kr"), (1, 1), use_pauling_test=True, use_element_symbol=True)
+        is False
+    )
+    assert (
+        smact_validity(("S", "Kr"), (1, 1), use_pauling_test=False, use_element_symbol=True)
+        is True
+    )
+    # oxidation_states=None elements return False even with use_pauling_test=False
+    assert (
+        smact_validity(("He", "Ne"), (1, 1), use_pauling_test=False, use_element_symbol=True)
+        is False
+    )
+    assert (
+        smact_validity(("Fe", "Ra"), (1, 1), include_alloys=False, use_element_symbol=True)
+        is False
+    )
+    assert (
+        smact_validity(("Fe", "Ra"), (1, 1), include_alloys=True, use_element_symbol=True)
+        is True
+    )
 
 
 def test_lmdb_reference_dataset_roundtrip(tmp_path) -> None:
