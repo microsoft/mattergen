@@ -54,8 +54,29 @@ def test_configure_optimizers_drops_legacy_scheduler_verbose() -> None:
     assert len(optimizers) == 1
     assert isinstance(schedulers[0]["scheduler"], torch.optim.lr_scheduler.ReduceLROnPlateau)
 
+    # Schedulers accepting `verbose` or `**kwargs` must keep `verbose` intact.
+    seen: list[bool] = []
 
-def test_trainer_fit_resume_with_weights_only_true(tmp_path) -> None:
+    def _explicit_verbose(optimizer: torch.optim.Optimizer, verbose: bool = False) -> object:
+        seen.append(verbose)
+        return torch.optim.lr_scheduler.StepLR(optimizer, step_size=1)
+
+    def _var_kw(optimizer: torch.optim.Optimizer, **kwargs: object) -> object:
+        seen.append(bool(kwargs.get("verbose")))
+        return torch.optim.lr_scheduler.StepLR(optimizer, step_size=1)
+
+    for fn in (_explicit_verbose, _var_kw):
+        m = DiffusionLightningModule(
+            diffusion_module=_DummyDiffusion(),  # type: ignore[arg-type]
+            scheduler_partials=[{"scheduler": partial(fn, verbose=True), "monitor": "loss_train"}],
+        )
+        m.configure_optimizers()
+    assert seen == [True, True]
+
+
+def test_trainer_fit_resume_with_weights_only_true(tmp_path: "os.PathLike[str]") -> None:
+    from pathlib import Path
+
     import pytorch_lightning as pl
     import torch
     from omegaconf import OmegaConf
@@ -87,7 +108,7 @@ def test_trainer_fit_resume_with_weights_only_true(tmp_path) -> None:
         num_nodes=2,
     )
     batch = ChemGraphBatch.from_data_list([g, g])
-    ckpt_path = str(tmp_path / "last.ckpt")
+    ckpt_path = str(Path(tmp_path) / "last.ckpt")
     cb = AddConfigCallback(OmegaConf.to_container(cfg, resolve=True))
     t1 = pl.Trainer(
         accelerator="cpu",
@@ -101,6 +122,9 @@ def test_trainer_fit_resume_with_weights_only_true(tmp_path) -> None:
     )
     t1.fit(lm, train_dataloaders=DataLoader([batch], batch_size=None))
     t1.save_checkpoint(ckpt_path)
+
+    reloaded_from_ckpt = DiffusionLightningModule.load_from_checkpoint(ckpt_path, map_location="cpu")
+    assert isinstance(reloaded_from_ckpt, DiffusionLightningModule)
 
     reloaded, incompat = DiffusionLightningModule.load_from_checkpoint_and_config(
         ckpt_path, cfg.lightning_module, map_location="cpu"
@@ -117,7 +141,12 @@ def test_trainer_fit_resume_with_weights_only_true(tmp_path) -> None:
         limit_val_batches=0,
         callbacks=[cb],
     )
-    t2.fit(reloaded, train_dataloaders=DataLoader([batch], batch_size=None), ckpt_path=ckpt_path)
+    t2.fit(
+        reloaded,
+        train_dataloaders=DataLoader([batch], batch_size=None),
+        ckpt_path=ckpt_path,
+        weights_only=True,
+    )
     assert t2.current_epoch == 2
 
 

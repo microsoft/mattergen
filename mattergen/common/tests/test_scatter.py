@@ -37,16 +37,38 @@ def test_scatter_negative_dim_and_empty_src() -> None:
     assert torch.equal(
         sc.scatter_mean(empty_src, empty_idx, dim=0, dim_size=2), torch.zeros((2, 3))
     )
+    # Zero-sized non-scatter dimension with dim_size=None must preserve inferred dim_size from index
+    zero_feat_src = torch.zeros((2, 0))
+    assert sc.scatter_sum(zero_feat_src, torch.tensor([0, 2]), dim=0).shape == (3, 0)
 
 
-def test_scatter_mean_bf16_count_precision() -> None:
-    # >256 items per group would lose precision if counts were accumulated in bfloat16.
-    src = torch.ones(300, dtype=torch.bfloat16)
-    index = torch.zeros(300, dtype=torch.long)
+def test_scatter_mean_low_precision_and_complex_and_autograd() -> None:
+    # Odd count >256 in bf16 (301 rounds to 300 if cast to bf16 before division).
+    bf16_src = torch.ones(301, dtype=torch.bfloat16)
     torch.testing.assert_close(
-        sc.scatter_mean(src, index, dim=0, dim_size=1),
+        sc.scatter_mean(bf16_src, torch.zeros(301, dtype=torch.long), dim=0, dim_size=1),
         torch.ones(1, dtype=torch.bfloat16),
     )
+    # Count >65504 in fp16 would overflow to inf -> 0.0 if cast to fp16 before division.
+    fp16_src = torch.full((70000,), 0.5, dtype=torch.float16)
+    torch.testing.assert_close(
+        sc.scatter_mean(fp16_src, torch.zeros(70000, dtype=torch.long), dim=0, dim_size=1),
+        torch.tensor([0.5], dtype=torch.float16),
+    )
+    # Complex tensor mean must not hit integer torch.div(rounding_mode=...).
+    cplx_src = torch.tensor([1.0 + 2.0j, 3.0 + 4.0j])
+    torch.testing.assert_close(
+        sc.scatter_mean(cplx_src, torch.tensor([0, 0]), dim=0, dim_size=1),
+        torch.tensor([2.0 + 3.0j]),
+    )
+    # Autograd backward through scatter_add / scatter_mean
+    grad_src = torch.tensor([1.0, 2.0, 3.0], requires_grad=True)
+    out = sc.scatter(grad_src, torch.tensor([0, 0, 1]), dim=0, reduce="mean")
+    out.sum().backward()
+    torch.testing.assert_close(grad_src.grad, torch.tensor([0.5, 0.5, 1.0]))
+
+    with pytest.raises(ValueError, match="Unsupported reduce"):
+        sc.scatter(grad_src.detach(), torch.tensor([0, 0, 1]), dim=0, reduce="max")
 
 
 @pytest.mark.parametrize("dtype", [torch.long, torch.float64])
@@ -72,3 +94,5 @@ def test_segment_csr_nonzero_start_and_empty_segments() -> None:
     )
     with pytest.raises(ValueError):
         sc.segment_csr(src, torch.tensor([], dtype=torch.long))
+    with pytest.raises(ValueError, match="Unsupported reduce"):
+        sc.segment_csr(src, torch.tensor([0]), reduce="max")

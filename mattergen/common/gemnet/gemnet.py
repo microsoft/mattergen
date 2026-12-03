@@ -52,7 +52,7 @@ def _get_triplet_edge_indices(
     key = idx_t.to(torch.int64) * n_atoms + idx_s.to(torch.int64)
     _, perm = key.sort(stable=True)
 
-    rowcount = (rowptr[1:] - rowptr[:-1])[idx_t]
+    rowcount = ct[idx_t]
     out_rowptr = torch.zeros(idx_t.shape[0] + 1, device=idx_t.device, dtype=idx_t.dtype)
     torch.cumsum(rowcount, dim=0, out=out_rowptr[1:])
 
