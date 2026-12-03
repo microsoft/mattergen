@@ -25,7 +25,7 @@ known_first_party = [
 [project]
 name = "mattergen"
 version = "1.0.3"
-requires-python = ">=3.12, <3.13"
+requires-python = ">=3.12"
 description = "MatterGen is a generative model for inorganic materials design across the periodic table that can be fine-tuned to steer the generation towards a wide range of property constraints."
 readme = "README.md"
 license = "MIT"
@@ -34,12 +34,13 @@ classifiers = [
   "Intended Audience :: Science/Research",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Topic :: Scientific/Engineering :: Chemistry",
   "Topic :: Scientific/Engineering :: Physics",
 ]
 
 dependencies = [
-"ase<=3.25.0",
+"ase>=3.23.0",
 "cachetools>=5.5.2",
 "contextlib2",
 "emmet-core>=0.87.1",  # keep up-to-date together with pymatgen
@@ -49,15 +50,14 @@ dependencies = [
 "hydra-joblib-launcher==1.2.0",
 "lmdb",
 "matplotlib>=3.8.4",
-"matscipy>=0.7.0",
-"mattersim>=1.1,<1.2",  # mattersim 1.2+ requires numpy>=2.0
+"matscipy>=1.2.0",
+"mattersim>=1.2",
 "monty>=2026.7.16",  # keep up-to-date together with pymatgen
-"numpy<2.0",  # pin numpy before breaking changes in 2.0
+"numpy>=2.0.0",
 "omegaconf==2.3.0",
 "pymatgen>=2026.9.24",
 "pytorch-lightning==2.6.6",
 "seaborn>=0.13.2",  # for plotting
-"setuptools<81",  # mattersim 1.1.x imports pkg_resources
 "SMACT<3",  # SMACT 3+ changes default oxidation tables and SMACT 4 changes neutral_ratios()
 "sympy>=1.14.0",
 "torch>=2.13.0,<2.14",
@@ -97,5 +97,5 @@ constraint-dependencies = ["python-dateutil<3", "pillow>=13.0.0"]
 
 
 [build-system]
-requires = ["setuptools<81"]
+requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
