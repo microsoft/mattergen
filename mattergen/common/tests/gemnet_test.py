@@ -413,3 +413,15 @@ def test_get_triplet_edge_indices_edge_cases() -> None:
         assert id3_ca.numel() == 0 and id3_ba.numel() == 0
         ba, ca, ragged = model.get_triplets(empty, num_atoms=n_atoms)
         assert ba.numel() == 0 and ca.numel() == 0 and ragged.numel() == 0
+
+
+def test_basis_utils_numpy2_factorial_paths() -> None:
+    from mattergen.common.gemnet.layers.basis_utils import (
+        associated_legendre_polynomials,
+        sph_harm_prefactor,
+    )
+
+    prefactor = sph_harm_prefactor(2, 1)
+    assert prefactor > 0
+    polys = associated_legendre_polynomials(L_maxdegree=3, zero_m_only=False, pos_m_only=False)
+    assert len(polys) == 3 and len(polys[2]) == 5

@@ -35,7 +35,7 @@ The easiest way to install prerequisites is via [uv](https://docs.astral.sh/uv/)
 The MatterGen environment can be installed via the following command:
 ```bash
 pip install uv
-uv venv .venv --python 3.12
+uv venv .venv --python 3.12  # Python 3.12 or 3.13
 source .venv/bin/activate
 uv pip install -e .
 ```
