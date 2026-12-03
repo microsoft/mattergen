@@ -357,7 +357,10 @@ class AvgCompValidity(BaseStructureMetric, BaseAggregateMetric):
 
     @property
     def description(self) -> str:
-        return "Average composition validity (according to smact) of structures in sampled data."
+        return (
+            "Average composition validity (according to SMACT 4 ICSD24 oxidation states) "
+            "of structures in sampled data."
+        )
 
     def compute_pre_aggregation_values(self) -> numpy.typing.NDArray:
         return np.array(
@@ -433,7 +436,7 @@ def is_smact_valid(structure: Structure) -> bool:
     comps: tuple[int, ...] = tuple(np.array(counts).astype("int"))
     try:
         return smact_validity(comp=elems, count=comps, use_pauling_test=True, include_alloys=True)
-    except TypeError:
+    except (KeyError, TypeError):
         raise TypeError(
             f"SMACT validity checker failed. Check that all elements {structure.composition} present in the structure are also present in smact.element_dictionary()."
         )
@@ -450,7 +453,7 @@ def smact_validity(
     include_cutoff: bool = False,
     use_element_symbol: bool = False,
 ) -> bool:
-    """Computes SMACT validity.
+    """Computes SMACT validity using SMACT 4's static ICSD24 (>5 reports) oxidation-state table.
 
     Args:
         comp: Tuple of atomic number or element names of elements in a crystal.
@@ -482,6 +485,7 @@ def smact_validity(
     smact_elems = [e[1] for e in space.items()]
     electronegs = [e.pauling_eneg for e in smact_elems]
     ox_combos = [e.oxidation_states for e in smact_elems]
+    # Elements with no oxidation states in SMACT 4's ICSD24 table cannot satisfy charge neutrality.
     if any(ox is None or len(ox) == 0 for ox in ox_combos):
         return False
 
@@ -492,12 +496,8 @@ def smact_validity(
         return True
     stoichs = [(int(c),) for c in count]
     for ox_states in itertools.product(*ox_combos):
-        # Test for charge balance
-        cn_r = smact.neutral_ratios(ox_states, stoichs=stoichs)
-        # Electronegativity test
-        if cn_r:
-            electroneg_OK = pauling_test(ox_states, electronegs) if use_pauling_test else True
-            if electroneg_OK:
+        if smact.neutral_ratios(ox_states, stoichs=stoichs):
+            if not use_pauling_test or pauling_test(ox_states, electronegs):
                 return True
     return False
 
