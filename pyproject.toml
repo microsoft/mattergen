@@ -40,7 +40,7 @@ classifiers = [
 ]
 
 dependencies = [
-"ase>=3.23.0",
+"ase>=3.23.0",  # minimum ASE with NumPy 2 support
 "cachetools>=5.5.2",
 "contextlib2",
 "emmet-core>=0.87.1",  # keep up-to-date together with pymatgen
@@ -50,10 +50,9 @@ dependencies = [
 "hydra-joblib-launcher==1.2.0",
 "lmdb",
 "matplotlib>=3.8.4",
-"matscipy>=1.2.0",
-"mattersim>=1.2",
+"mattersim>=1.2.1",  # 1.2.1+ adds ASE>=3.26, setuptools>=82, NumPy 2, and Python 3.13 support
 "monty>=2026.7.16",  # keep up-to-date together with pymatgen
-"numpy>=2.0.0",
+"numpy>=2.0.0",  # required by mattersim>=1.2 and Python 3.13 wheels
 "omegaconf==2.3.0",
 "pymatgen>=2026.9.24",
 "pytorch-lightning==2.6.6",
