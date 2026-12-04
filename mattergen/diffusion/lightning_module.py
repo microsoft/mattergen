@@ -43,6 +43,18 @@ def get_default_optimizer(params):
     return AdamW(params=params, lr=1e-4, weight_decay=0, amsgrad=True)
 
 
+def _strip_unsupported_verbose(scheduler_fn: Any) -> Any:
+    """Drop `verbose` from partial schedulers whose target removed it (e.g. ReduceLROnPlateau)."""
+    if not (isinstance(scheduler_fn, partial) and "verbose" in scheduler_fn.keywords):
+        return scheduler_fn
+    params = inspect.signature(scheduler_fn.func).parameters
+    accepts_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+    if "verbose" in params or accepts_var_kw:
+        return scheduler_fn
+    kwargs = {k: v for k, v in scheduler_fn.keywords.items() if k != "verbose"}
+    return partial(scheduler_fn.func, *scheduler_fn.args, **kwargs)
+
+
 class DiffusionLightningModule(pl.LightningModule, Generic[T]):
     """LightningModule for instantiating and training a DiffusionModule."""
 
@@ -121,26 +133,15 @@ class DiffusionLightningModule(pl.LightningModule, Generic[T]):
     def configure_optimizers(self) -> Any:
         optimizer = self._optimizer_partial(params=self.diffusion_module.parameters())
         if self._scheduler_partials:
-            lr_schedulers = []
-            for scheduler_dict in self._scheduler_partials:
-                scheduler_fn = scheduler_dict["scheduler"]
-                # Drop `verbose` kwarg removed in PyTorch >=2.7 when loading legacy checkpoint configs.
-                if isinstance(scheduler_fn, partial) and "verbose" in scheduler_fn.keywords:
-                    params = inspect.signature(scheduler_fn.func).parameters
-                    accepts_var_kw = any(
-                        p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
-                    )
-                    if "verbose" not in params and not accepts_var_kw:
-                        kwargs = {k: v for k, v in scheduler_fn.keywords.items() if k != "verbose"}
-                        scheduler_fn = partial(scheduler_fn.func, *scheduler_fn.args, **kwargs)
-                lr_schedulers.append(
-                    {
-                        **scheduler_dict,
-                        "scheduler": scheduler_fn(
-                            optimizer=optimizer,
-                        ),
-                    }
-                )
+            lr_schedulers = [
+                {
+                    **scheduler_dict,
+                    "scheduler": _strip_unsupported_verbose(scheduler_dict["scheduler"])(
+                        optimizer=optimizer,
+                    ),
+                }
+                for scheduler_dict in self._scheduler_partials
+            ]
 
             return [
                 optimizer,
