@@ -53,8 +53,7 @@ def _get_triplet_edge_indices(
     _, perm = key.sort(stable=True)
 
     rowcount = ct[idx_t]
-    out_rowptr = torch.zeros(idx_t.shape[0] + 1, device=idx_t.device, dtype=idx_t.dtype)
-    torch.cumsum(rowcount, dim=0, out=out_rowptr[1:])
+    out_rowptr = torch.cat((rowcount.new_zeros(1), torch.cumsum(rowcount, dim=0)))
 
     num_pairs = int(out_rowptr[-1])
     id3_ca = torch.arange(idx_t.size(0), device=idx_t.device, dtype=idx_t.dtype).repeat_interleave(
