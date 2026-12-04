@@ -381,3 +381,35 @@ def test_rotation_invariance():
     assert torch.allclose(forces @ rotation_matrix, forces_rotated, atol=1e-3)
 
     assert torch.allclose(rotation_matrix.T @ stress @ rotation_matrix, stress_rotated, atol=1e-3)
+
+
+def test_get_triplet_edge_indices_edge_cases() -> None:
+    from mattergen.common.gemnet.gemnet import GemNetT, _get_triplet_edge_indices
+
+    # Asymmetric graph + 0-D Tensor num_atoms: e0=(0->1), e1=(2->1), e2=(1->3)
+    edge_index = torch.tensor([[0, 2, 1], [1, 1, 3]], dtype=torch.long)
+    id3_ca, id3_ba = _get_triplet_edge_indices(edge_index, torch.tensor(4))
+    assert torch.equal(id3_ca, torch.tensor([0, 0, 1, 1, 2]))
+    assert torch.equal(id3_ba, torch.tensor([0, 1, 0, 1, 2]))
+
+    # Unsorted periodic multigraph exercising non-identity perm and duplicate (source, target) edges:
+    # e0=(2->1), e1=(0->1), e2=(0->1), e3=(1->0); sorted by (target, source) gives perm=[3, 1, 2, 0]
+    unsorted = torch.tensor([[2, 0, 0, 1], [1, 1, 1, 0]], dtype=torch.long)
+    id3_ca, id3_ba = _get_triplet_edge_indices(unsorted, 3)
+    assert torch.equal(id3_ca, torch.tensor([0, 0, 0, 1, 1, 1, 2, 2, 2, 3]))
+    assert torch.equal(id3_ba, torch.tensor([1, 2, 0, 1, 2, 0, 1, 2, 0, 3]))
+
+    # Direct GemNetT.get_triplets() check (filters self-loop pairs id3_ba == id3_ca + ragged_range)
+    model = get_model(max_neighbors=10, cutoff=5.0)
+    ba, ca, ragged = model.get_triplets(unsorted, num_atoms=3)
+    assert torch.equal(ca, torch.tensor([0, 0, 1, 1, 2, 2]))
+    assert torch.equal(ba, torch.tensor([1, 2, 2, 0, 1, 0]))
+    assert torch.equal(ragged, torch.tensor([0, 1, 0, 1, 0, 1]))
+
+    # Empty graphs: (num_atoms=8, num_edges=0) and (num_atoms=0, num_edges=0)
+    empty = torch.zeros((2, 0), dtype=torch.long)
+    for n_atoms in (8, 0):
+        id3_ca, id3_ba = _get_triplet_edge_indices(empty, n_atoms)
+        assert id3_ca.numel() == 0 and id3_ba.numel() == 0
+        ba, ca, ragged = model.get_triplets(empty, num_atoms=n_atoms)
+        assert ba.numel() == 0 and ca.numel() == 0 and ragged.numel() == 0

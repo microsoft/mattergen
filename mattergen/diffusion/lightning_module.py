@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import inspect
 from collections import deque
+from functools import partial
 from typing import Any, Dict, Generic, Optional, Protocol, Sequence, TypeVar, Union
 
 import numpy as np
@@ -39,6 +41,18 @@ class SchedulerPartial(Protocol):
 
 def get_default_optimizer(params):
     return AdamW(params=params, lr=1e-4, weight_decay=0, amsgrad=True)
+
+
+def _strip_unsupported_verbose(scheduler_fn: Any) -> Any:
+    """Drop `verbose` from partial schedulers whose target removed it (e.g. ReduceLROnPlateau)."""
+    if not (isinstance(scheduler_fn, partial) and "verbose" in scheduler_fn.keywords):
+        return scheduler_fn
+    params = inspect.signature(scheduler_fn.func).parameters
+    accepts_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+    if "verbose" in params or accepts_var_kw:
+        return scheduler_fn
+    kwargs = {k: v for k, v in scheduler_fn.keywords.items() if k != "verbose"}
+    return partial(scheduler_fn.func, *scheduler_fn.args, **kwargs)
 
 
 class DiffusionLightningModule(pl.LightningModule, Generic[T]):
@@ -77,7 +91,7 @@ class DiffusionLightningModule(pl.LightningModule, Generic[T]):
     ) -> DiffusionLightningModule:
         """Load model from checkpoint. kwargs are passed to hydra's instantiate and can override
         arguments from the checkpoint config."""
-        checkpoint = torch.load(checkpoint_path, map_location=map_location)
+        checkpoint = torch.load(checkpoint_path, map_location=map_location, weights_only=True)
 
         # The config should have been saved in the checkpoint by AddConfigCallback in run.py
         config = Config(**checkpoint["config"])
@@ -106,7 +120,7 @@ class DiffusionLightningModule(pl.LightningModule, Generic[T]):
         """Load model from checkpoint, but instead of using the config stored in the checkpoint,
         use the config passed in as an argument. This is useful when, e.g., an unused argument was
         removed in the code but is still present in the checkpoint config."""
-        checkpoint = torch.load(checkpoint_path, map_location=map_location)
+        checkpoint = torch.load(checkpoint_path, map_location=map_location, weights_only=True)
 
         lightning_module = instantiate(config)
         assert isinstance(lightning_module, cls)
@@ -122,7 +136,7 @@ class DiffusionLightningModule(pl.LightningModule, Generic[T]):
             lr_schedulers = [
                 {
                     **scheduler_dict,
-                    "scheduler": scheduler_dict["scheduler"](
+                    "scheduler": _strip_unsupported_verbose(scheduler_dict["scheduler"])(
                         optimizer=optimizer,
                     ),
                 }
