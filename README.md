@@ -9,7 +9,7 @@
 
 [![DOI](https://img.shields.io/badge/DOI-10.1038%2Fs41586--025--08628--5-blue)](https://www.nature.com/articles/s41586-025-08628-5)
 [![arXiv](https://img.shields.io/badge/arXiv-2312.03687-blue.svg?logo=arxiv&logoColor=white.svg)](https://arxiv.org/abs/2312.03687)
-[![Requires Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg?logo=python&logoColor=white)](https://python.org/downloads)
+[![Requires Python 3.12+](https://img.shields.io/badge/Python-3.12+-blue.svg?logo=python&logoColor=white)](https://python.org/downloads)
 </h4>
 
 MatterGen is a generative model for inorganic materials design across the periodic table that can be fine-tuned to steer the generation towards a wide range of property constraints.
@@ -35,7 +35,7 @@ The easiest way to install prerequisites is via [uv](https://docs.astral.sh/uv/)
 The MatterGen environment can be installed via the following command:
 ```bash
 pip install uv
-uv venv .venv --python 3.12
+uv venv .venv --python 3.12  # Python 3.12 or 3.13
 source .venv/bin/activate
 uv pip install -e .
 ```

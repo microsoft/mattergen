@@ -534,3 +534,23 @@ def test_polar_decomposition():
 def test_torch_nanstd():
     x = torch.tensor([1.0, 2.0, np.nan, 3.0, 4.0, 5.0, np.nan, 6.0])
     assert data_utils.torch_nanstd(x=x, dim=0, unbiased=False).item() == np.nanstd(x.numpy())
+
+
+def test_structures_to_numpy_stacks_positions() -> None:
+    from mattergen.common.data.dataset import structures_to_numpy
+
+    s1 = Structure(
+        lattice=[[4, 0, 0], [0, 4, 0], [0, 0, 4]],
+        species=["Na", "Cl"],
+        coords=[[0, 0, 0], [0.5, 0.5, 0.5]],
+    )
+    s1.properties = {"material_id": "test-1"}
+    s2 = Structure(
+        lattice=[[5, 0, 0], [0, 5, 0], [0, 0, 5]],
+        species=["Li"],
+        coords=[[0.25, 0.25, 0.25]],
+    )
+    s2.properties = {"material_id": "test-2"}
+    infos, _ = structures_to_numpy([s1, s2])
+    assert infos["pos"].shape == (3, 3)
+    assert infos["num_atoms"].tolist() == [2, 1]
