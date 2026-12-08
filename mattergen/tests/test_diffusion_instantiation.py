@@ -95,7 +95,8 @@ def test_trainer_fit_resume_with_weights_only_true(tmp_path: "os.PathLike[str]")
                 "trainer.accelerator=cpu",
                 "trainer.devices=1",
                 "trainer.max_epochs=1",
-                "trainer.logger=false",
+                "~trainer.logger",
+                "~trainer.strategy",
             ],
         )
 
@@ -108,20 +109,37 @@ def test_trainer_fit_resume_with_weights_only_true(tmp_path: "os.PathLike[str]")
         num_nodes=2,
     )
     batch = ChemGraphBatch.from_data_list([g, g])
-    ckpt_path = str(Path(tmp_path) / "last.ckpt")
-    cb = AddConfigCallback(OmegaConf.to_container(cfg, resolve=True))
+    cfg_dict = OmegaConf.to_container(cfg, resolve=True)
+    ckpt_dir = Path(tmp_path) / "checkpoints"
+
+    def _make_callbacks() -> list[pl.Callback]:
+        callbacks = [hydra.utils.instantiate(c) for c in cfg.trainer.callbacks]
+        callbacks.append(AddConfigCallback(cfg_dict))
+        callbacks.append(pl.callbacks.ModelCheckpoint(dirpath=str(ckpt_dir)))
+        return callbacks
+
     t1 = pl.Trainer(
+        default_root_dir=str(tmp_path),
         accelerator="cpu",
         devices=1,
         max_epochs=1,
-        logger=False,
-        enable_checkpointing=False,
+        logger=pl.loggers.CSVLogger(str(tmp_path), version=0),
         limit_train_batches=1,
-        limit_val_batches=0,
-        callbacks=[cb],
+        limit_val_batches=1,
+        callbacks=_make_callbacks(),
     )
-    t1.fit(lm, train_dataloaders=DataLoader([batch], batch_size=None))
-    t1.save_checkpoint(ckpt_path)
+    t1.fit(
+        lm,
+        train_dataloaders=DataLoader([batch], batch_size=None),
+        val_dataloaders=DataLoader([batch], batch_size=None),
+    )
+    ckpts = list(ckpt_dir.glob("*.ckpt"))
+    assert len(ckpts) == 1
+    ckpt_path = str(ckpts[0])
+
+    raw_ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True)
+    assert len(raw_ckpt["optimizer_states"]) == 1
+    assert len(raw_ckpt["lr_schedulers"]) == 1
 
     reloaded_from_ckpt = DiffusionLightningModule.load_from_checkpoint(ckpt_path, map_location="cpu")
     assert isinstance(reloaded_from_ckpt, DiffusionLightningModule)
@@ -132,22 +150,24 @@ def test_trainer_fit_resume_with_weights_only_true(tmp_path: "os.PathLike[str]")
     assert len(incompat.missing_keys) == 0 and len(incompat.unexpected_keys) == 0
 
     t2 = pl.Trainer(
+        default_root_dir=str(tmp_path),
         accelerator="cpu",
         devices=1,
         max_epochs=2,
-        logger=False,
-        enable_checkpointing=False,
+        logger=pl.loggers.CSVLogger(str(tmp_path), version=0),
         limit_train_batches=1,
-        limit_val_batches=0,
-        callbacks=[cb],
+        limit_val_batches=1,
+        callbacks=_make_callbacks(),
     )
     t2.fit(
         reloaded,
         train_dataloaders=DataLoader([batch], batch_size=None),
+        val_dataloaders=DataLoader([batch], batch_size=None),
         ckpt_path=ckpt_path,
         weights_only=True,
     )
     assert t2.current_epoch == 2
+    assert t2.global_step == 2
 
 
 @pytest.mark.parametrize("config_name", ["default"])
