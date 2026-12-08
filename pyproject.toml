@@ -93,6 +93,10 @@ include = ["mattergen*"]
 [tool.uv]
 # Keep python-dateutil <3 so botocore does not backtrack against 4.x; enforce pillow>=13 transitively
 constraint-dependencies = ["python-dateutil<3", "pillow>=13.0.0"]
+# Pin torch-sim-atomistic to the h5py migration commit until v0.7.1 is published on PyPI
+override-dependencies = [
+    "torch-sim-atomistic @ git+https://github.com/TorchSim/torch-sim.git@868fba03d344ded2bba0953b415c04686c2bc5db",
+]
 
 
 [build-system]
