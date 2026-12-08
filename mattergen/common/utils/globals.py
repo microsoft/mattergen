@@ -22,16 +22,6 @@ def get_device() -> torch.device:
     return torch.device("cpu")
 
 
-@lru_cache
-def get_pyg_device() -> torch.device:
-    """
-    Some operations of pyg don't work on MPS, so fall back to CPU.
-    """
-    if torch.cuda.is_available():
-        return torch.device("cuda")
-    return torch.device("cpu")
-
-
 MODELS_PROJECT_ROOT = Path(__file__).resolve().parents[2]
 print(f"MODELS_PROJECT_ROOT: {MODELS_PROJECT_ROOT}")
 

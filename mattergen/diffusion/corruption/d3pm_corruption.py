@@ -4,8 +4,8 @@
 from typing import Optional, Tuple, Union
 
 import torch
-from torch_scatter import scatter_add
 
+from mattergen.common.utils.scatter import scatter_add
 from mattergen.diffusion.corruption.corruption import B, Corruption, maybe_expand
 from mattergen.diffusion.d3pm import d3pm
 from mattergen.diffusion.data.batched_data import BatchedData

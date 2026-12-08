@@ -3,12 +3,12 @@
 
 import pytest
 import torch
-from torch_scatter import scatter_add
 
 from mattergen.common.data.chemgraph import ChemGraph
 from mattergen.common.data.collate import collate
 from mattergen.common.data.transform import set_chemical_system_string
 from mattergen.common.utils.globals import MAX_ATOMIC_NUM
+from mattergen.common.utils.scatter import scatter_add
 from mattergen.denoiser import mask_disallowed_elements
 from mattergen.property_embeddings import (
     ChemicalSystemMultiHotEmbedding,
