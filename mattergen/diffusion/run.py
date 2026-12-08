@@ -150,6 +150,7 @@ def main(
         pl_module,
         datamodule=datamodule,
         ckpt_path=ckpt_path,
+        weights_only=True,
     )
 
     return trainer, pl_module
