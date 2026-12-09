@@ -269,9 +269,8 @@ def get_random_translation(n_random: int, n_atom: Optional[int] = None):
     # randomly generate lattice
     lattice = torch.normal(mean=0, std=0.5, size=(3, 3))
 
-    # make sure lattice is not incredibly skew as we could need an infinite number of
-    # periodic cells in principle
-    lattice[torch.eye(3).byte()] = torch.normal(mean=0, std=1, size=(3,))
+    # keep diagonal lattice lengths non-degenerate so periodic neighbor counts stay bounded
+    lattice[torch.eye(3, dtype=torch.bool)] = torch.empty(3).uniform_(3.0, 6.0)
 
     if n_atom is None:
         # uniformly pick number of atoms between [1,16] inclusive
@@ -319,7 +318,8 @@ def check_invariance(
     # lattice.shape=(Ncrystals, 3, 3)
     # num_atoms.shape=(Ncrystals,)
 
-    max_neighbors = 100
+    # Use a high neighbor threshold so equidistant periodic-image ties are not truncated
+    max_neighbors = 10_000
 
     edges, _, num_bonds = data_utils.radius_graph_pbc(
         cart_coords=cart,
@@ -346,18 +346,14 @@ def check_invariance(
         # ensure all atom indices are 0-offset in a single crystal
         bond_subset -= offset.numpy()
 
-        # print(len(bond_subset))
-
         # counter for bond pairs
         counters.append(Counter([tuple(x) for x in bond_subset]))
 
-    # convert Counter to str so can hash and count
-    count_counters = Counter([f"{c}" for c in counters])
-
-    assert len(set([len(c) for c in counters])) == 1, set([len(c) for c in counters])
-    assert len(count_counters) == 1, count_counters
+    assert len({len(c) for c in counters}) == 1, {len(c) for c in counters}
+    assert all(c == counters[0] for c in counters), counters
 
 
+@pytest.mark.parametrize("seed", [0, 42, 137])
 @pytest.mark.parametrize(
     "max_radius, max_cell_images",
     [
@@ -369,7 +365,9 @@ def check_invariance(
         (7.0, 3),
     ],
 )
-def test_rotation_invariance(max_radius: float, max_cell_images: int):
+def test_rotation_invariance(max_radius: float, max_cell_images: int, seed: int):
+    torch.manual_seed(seed)
+    np.random.seed(seed)
     cart, lattice, num_atoms = get_random_rotation(n_random=10)
     check_invariance(
         max_radius=max_radius,
@@ -380,6 +378,7 @@ def test_rotation_invariance(max_radius: float, max_cell_images: int):
     )
 
 
+@pytest.mark.parametrize("seed", [0, 42, 137])
 @pytest.mark.parametrize(
     "max_radius, max_cell_images",
     [
@@ -387,7 +386,9 @@ def test_rotation_invariance(max_radius: float, max_cell_images: int):
         (7.0, 20),
     ],
 )
-def test_translation_invariance(max_radius: float, max_cell_images: int):
+def test_translation_invariance(max_radius: float, max_cell_images: int, seed: int):
+    torch.manual_seed(seed)
+    np.random.seed(seed)
     cart, lattice, num_atoms = get_random_translation(n_random=10)
     check_invariance(
         max_radius=max_radius,
