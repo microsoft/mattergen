@@ -353,6 +353,7 @@ def check_invariance(
     assert all(c == counters[0] for c in counters), counters
 
 
+@pytest.mark.parametrize("seed", [0, 1, 2])
 @pytest.mark.parametrize(
     "max_radius, max_cell_images",
     [
@@ -364,9 +365,9 @@ def check_invariance(
         (7.0, 3),
     ],
 )
-def test_rotation_invariance(max_radius: float, max_cell_images: int):
-    torch.manual_seed(0)
-    np.random.seed(0)
+def test_rotation_invariance(max_radius: float, max_cell_images: int, seed: int):
+    torch.manual_seed(seed)
+    np.random.seed(seed)
     cart, lattice, num_atoms = get_random_rotation(n_random=10)
     check_invariance(
         max_radius=max_radius,
@@ -377,6 +378,7 @@ def test_rotation_invariance(max_radius: float, max_cell_images: int):
     )
 
 
+@pytest.mark.parametrize("seed", [0, 1, 2])
 @pytest.mark.parametrize(
     "max_radius, max_cell_images",
     [
@@ -384,9 +386,9 @@ def test_rotation_invariance(max_radius: float, max_cell_images: int):
         (7.0, 20),
     ],
 )
-def test_translation_invariance(max_radius: float, max_cell_images: int):
-    torch.manual_seed(0)
-    np.random.seed(0)
+def test_translation_invariance(max_radius: float, max_cell_images: int, seed: int):
+    torch.manual_seed(seed)
+    np.random.seed(seed)
     cart, lattice, num_atoms = get_random_translation(n_random=10)
     check_invariance(
         max_radius=max_radius,
