@@ -353,7 +353,7 @@ def check_invariance(
     assert all(c == counters[0] for c in counters), counters
 
 
-@pytest.mark.parametrize("seed", [0, 1, 2])
+@pytest.mark.parametrize("seed", [0, 42, 137])
 @pytest.mark.parametrize(
     "max_radius, max_cell_images",
     [
@@ -378,7 +378,7 @@ def test_rotation_invariance(max_radius: float, max_cell_images: int, seed: int)
     )
 
 
-@pytest.mark.parametrize("seed", [0, 1, 2])
+@pytest.mark.parametrize("seed", [0, 42, 137])
 @pytest.mark.parametrize(
     "max_radius, max_cell_images",
     [
