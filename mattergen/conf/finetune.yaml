@@ -1,4 +1,6 @@
 hydra:
+  job:
+    chdir: true
   run:
     dir: ${oc.env:OUTPUT_DIR,outputs/singlerun/${now:%Y-%m-%d}/${now:%H-%M-%S}}
 

@@ -16,9 +16,7 @@ from mattergen.diffusion.run import main
 logger = logging.getLogger(__name__)
 
 
-@hydra.main(
-    config_path=str(MODELS_PROJECT_ROOT / "conf"), config_name="default", version_base="1.1"
-)
+@hydra.main(config_path=str(MODELS_PROJECT_ROOT / "conf"), config_name="default")
 def mattergen_main(cfg: omegaconf.DictConfig):
     # Tensor Core acceleration (leads to ~2x speed-up during training)
     torch.set_float32_matmul_precision("high")
