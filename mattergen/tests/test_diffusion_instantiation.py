@@ -17,7 +17,7 @@ CONFIG_DIR = os.path.join(MODELS_PROJECT_ROOT, "conf")
 
 
 def test_wandb_logger_settings_instantiation() -> None:
-    with hydra.initialize_config_dir(config_dir=CONFIG_DIR, version_base="1.1"):
+    with hydra.initialize_config_dir(config_dir=CONFIG_DIR):
         config = hydra.compose(config_name="default")
 
     settings = hydra.utils.instantiate(config.trainer.logger.settings)
@@ -86,7 +86,7 @@ def test_trainer_fit_resume_with_weights_only_true(tmp_path: "os.PathLike[str]")
     from mattergen.diffusion.lightning_module import DiffusionLightningModule
     from mattergen.diffusion.run import AddConfigCallback
 
-    with hydra.initialize_config_dir(config_dir=CONFIG_DIR, version_base="1.1"):
+    with hydra.initialize_config_dir(config_dir=CONFIG_DIR):
         cfg = hydra.compose(
             config_name="default",
             overrides=[

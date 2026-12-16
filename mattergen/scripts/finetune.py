@@ -53,7 +53,7 @@ def init_adapter_lightningmodule_from_pretrained(
     # global hydra already initialized with @hydra.main
     hydra.core.global_hydra.GlobalHydra.instance().clear()
 
-    with hydra.initialize_config_dir(str(pretrained_cfg_path.absolute()), version_base="1.1"):
+    with hydra.initialize_config_dir(str(pretrained_cfg_path.absolute())):
         pretrained_cfg = hydra.compose(config_name="config")
 
     # compose adapter lightning_module config.
@@ -107,9 +107,7 @@ def init_adapter_lightningmodule_from_pretrained(
     return lightning_module, lightning_module_cfg
 
 
-@hydra.main(
-    config_path=str(MODELS_PROJECT_ROOT / "conf"), config_name="finetune", version_base="1.1"
-)
+@hydra.main(config_path=str(MODELS_PROJECT_ROOT / "conf"), config_name="finetune")
 def mattergen_finetune(cfg: omegaconf.DictConfig):
     # Tensor Core acceleration (leads to ~2x speed-up during training)
     torch.set_float32_matmul_precision("high")
