@@ -60,6 +60,7 @@ dependencies = [
 "SMACT<3",  # SMACT 3+ changes default oxidation tables and SMACT 4 changes neutral_ratios()
 "sympy>=1.14.0",
 "torch>=2.13.0,<2.14",
+"torch-sim-atomistic>=0.8.0",
 "torch_geometric>=2.5",
 "tqdm",
 "wandb>=0.31.0",
@@ -93,10 +94,6 @@ include = ["mattergen*"]
 [tool.uv]
 # Keep python-dateutil <3 so botocore does not backtrack against 4.x; enforce pillow>=13 transitively
 constraint-dependencies = ["python-dateutil<3", "pillow>=13.0.0"]
-# Pin torch-sim-atomistic to the h5py migration commit until v0.7.1 is published on PyPI
-override-dependencies = [
-    "torch-sim-atomistic @ git+https://github.com/TorchSim/torch-sim.git@868fba03d344ded2bba0953b415c04686c2bc5db",
-]
 
 
 [build-system]
