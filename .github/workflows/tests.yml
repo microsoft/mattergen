@@ -34,6 +34,12 @@ jobs:
           enable-cache: true
           prune-cache: true
 
+      - name: Install HDF5 for Python 3.15 source builds
+        if: runner.os == 'Linux' && matrix.python-version == '3.15'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libhdf5-dev pkg-config
+
       - name: Create environment and install dependencies
         run: |
           uv venv .venv --python ${{ matrix.python-version }}
